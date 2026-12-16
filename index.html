@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#102a43">
+<title>Контроль контейнеров и анализ проб</title>
+<style>
+:root{--bg:#f3f6fa;--card:#fff;--ink:#172b4d;--muted:#62748a;--line:#dce4ee;--blue:#2563eb;--green:#13865c;--red:#c0392b;--amber:#a76508;--shadow:0 12px 32px rgba(20,40,70,.08)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,Segoe UI,Arial,sans-serif}
+header{background:linear-gradient(120deg,#102a43,#174b68);color:#fff;padding:28px 20px 24px}
+.head{max-width:1180px;margin:auto}h1{font-size:clamp(23px,4vw,32px);margin:0 0 6px}header p{margin:0;color:#d5e5f1}
+main{max-width:1180px;margin:24px auto;padding:0 16px 48px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}.tab{border:1px solid var(--line);background:#fff;color:var(--ink);padding:11px 16px;border-radius:10px;font-weight:650;cursor:pointer}.tab.active{background:#173f5f;color:#fff;border-color:#173f5f}
+.panel{display:none}.panel.active{display:block}.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:16px;box-shadow:var(--shadow)}
+h2{font-size:20px;margin:0 0 5px}h3{font-size:16px;margin:0 0 12px}.sub{color:var(--muted);margin:0 0 16px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}label{display:block;font-weight:650;margin-bottom:7px}
+textarea{width:100%;min-height:210px;resize:vertical;border:1px solid #cbd6e2;border-radius:11px;padding:13px;font:13px/1.55 ui-monospace,Consolas,monospace;color:#20364f;background:#fbfdff;outline:none}
+textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px #2563eb18}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}
+button{border:0;border-radius:10px;padding:11px 16px;font-weight:700;cursor:pointer;background:var(--blue);color:white}
+button.secondary{background:#e8eef5;color:#29445f}button.green{background:var(--green)}button:hover{filter:brightness(.96)}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0}
+.metric{background:#f6f9fc;border:1px solid var(--line);border-radius:12px;padding:13px}.metric b{display:block;font-size:23px;line-height:1.2}.metric span{font-size:12px;color:var(--muted)}
+.status{padding:13px 15px;border-radius:11px;font-weight:700;margin-top:14px}.ok{background:#e8f7ef;color:#11633f}.bad{background:#fff0ee;color:#a52c20}.warn{background:#fff6e6;color:#885400}
+.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:11px;margin-top:12px}table{width:100%;border-collapse:collapse;min-width:560px;background:#fff}th,td{text-align:left;padding:10px 12px;border-bottom:1px solid #e8edf3;vertical-align:top}th{background:#f2f6fa;font-size:12px;text-transform:uppercase;letter-spacing:.03em;color:#52677d}tr:last-child td{border-bottom:0}.mono{font-family:ui-monospace,Consolas,monospace}.pill{display:inline-block;padding:3px 8px;border-radius:20px;background:#edf2f7;font-size:12px}
+.small{font-size:12px;color:var(--muted)}.hidden{display:none!important}.two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.listbox{padding:12px;background:#f8fafc;border:1px solid var(--line);border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.6 ui-monospace,Consolas,monospace;max-height:230px;overflow:auto}
+footer{text-align:center;color:#718096;font-size:12px;padding:10px}
+@media(max-width:720px){.grid,.two-col{grid-template-columns:1fr}.metrics{grid-template-columns:1fr 1fr}.card{padding:15px}header{padding:22px 16px}}
+</style>
+</head>
+<body>
+<header><div class="head"><h1>Контроль контейнеров и анализ проб</h1><p>Сравнение списков номеров контейнеров и сводный анализ выявленных некарантинных объектов.</p></div></header>
+<main>
+<div class="tabs">
+<button class="tab active" data-tab="containers">Сравнение контейнеров</button>
+<button class="tab" data-tab="samples">Анализ проб</button>
+</div>
+
+<section class="panel active" id="containers">
+<div class="card">
+<h2>Сравнение двух списков контейнеров</h2>
+<p class="sub">Вставьте списки в любом формате: через запятую, пробел, перенос строки, точку с запятой или символ ¶. Регистр букв не имеет значения.</p>
+<div class="grid">
+<div><label for="listA">Список № 1</label><textarea id="listA" placeholder="Например: CAAU5896964, CAAU6828774&#10;MEDU4867008¶MSBU7299025"></textarea></div>
+<div><label for="listB">Список № 2</label><textarea id="listB" placeholder="Вставьте второй список контейнеров..."></textarea></div>
+</div>
+<div class="actions"><button id="compareBtn">Сравнить списки</button><button class="secondary" id="sampleContainers">Загрузить пример</button><button class="secondary" id="clearContainers">Очистить</button></div>
+<div id="containerResults" class="hidden"></div>
+</div>
+</section>
+
+<section class="panel" id="samples">
+<div class="card">
+<h2>Анализ результатов лабораторных проб</h2>
+<p class="sub">Вставьте текст из протокола или выгрузки. Программа выделит номера проб, названия некарантинных объектов и показатели в шт/кг, затем сформирует сводку.</p>
+<label for="sampleText">Текст результатов исследований</label>
+<textarea id="sampleText" style="min-height:300px" placeholder="(41831-115/26-О) - Выявлен некарантинный объект Вьюнок полевой Convolvulus arvensis L., - более 100 шт/кг; ..."></textarea>
+<div class="actions"><button class="green" id="analyzeBtn">Проанализировать текст</button><button class="secondary" id="loadSample">Загрузить пример</button><button class="secondary" id="clearSample">Очистить</button></div>
+<div id="sampleResults" class="hidden"></div>
+</div>
+</section>
+<footer>Обработка выполняется локально в браузере. Введённые данные никуда не отправляются.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+document.querySelectorAll('.tab').forEach(btn=>btn.addEventListener('click',()=>{
+ document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===btn));
+ document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id===btn.dataset.tab));
+}));
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function parseContainers(s){return (s.toUpperCase().match(/[A-Z]{4}\s*\d{7}/g)||[]).map(x=>x.replace(/\s/g,''));}
+function countMap(a){const m=new Map();a.forEach(x=>m.set(x,(m.get(x)||0)+1));return m;}
+function compare(){
+ const a=parseContainers($('listA').value),b=parseContainers($('listB').value),ma=countMap(a),mb=countMap(b);
+ const missing=[],extra=[],duplicatesA=[],duplicatesB=[];
+ for(const [k,v] of ma){if(v>(mb.get(k)||0))missing.push({id:k,n:v-(mb.get(k)||0)});if(v>1)duplicatesA.push({id:k,n:v});}
+ for(const [k,v] of mb){if(v>(ma.get(k)||0))extra.push({id:k,n:v-(ma.get(k)||0)});if(v>1)duplicatesB.push({id:k,n:v});}
+ const same=a.length===b.length&&missing.length===0&&extra.length===0;
+ const uniqueA=ma.size,uniqueB=mb.size;
+ let html=`<div class="metrics">
+ <div class="metric"><b>${a.length}</b><span>Всего в списке № 1</span></div>
+ <div class="metric"><b>${b.length}</b><span>Всего в списке № 2</span></div>
+ <div class="metric"><b>${uniqueA}</b><span>Уникальных в списке № 1</span></div>
+ <div class="metric"><b>${uniqueB}</b><span>Уникальных в списке № 2</span></div></div>
+ <div class="status ${same?'ok':'bad'}">${same?'Списки полностью совпадают: номера и количество одинаковые.':'Списки отличаются. Проверьте количество и номера ниже.'}</div>`;
+ if(!a.length||!b.length)html+=`<div class="status warn">В одном из полей не найдено ни одного номера контейнера. Проверьте исходные данные.</div>`;
+ html+=`<div class="two-col"><div><h3 style="margin-top:18px">Есть в списке № 1 сверх списка № 2 (${missing.reduce((s,x)=>s+x.n,0)})</h3>${renderIdList(missing)}</div><div><h3 style="margin-top:18px">Есть в списке № 2 сверх списка № 1 (${extra.reduce((s,x)=>s+x.n,0)})</h3>${renderIdList(extra)}</div></div>`;
+ if(duplicatesA.length||duplicatesB.length)html+=`<div class="status warn">Обнаружены повторяющиеся номера. Они учитываются при сравнении общего количества.</div><div class="two-col"><div><h3 style="margin-top:14px">Повторы в списке № 1</h3>${renderIdList(duplicatesA)}</div><div><h3 style="margin-top:14px">Повторы в списке № 2</h3>${renderIdList(duplicatesB)}</div></div>`;
+ $('containerResults').innerHTML=html;$('containerResults').classList.remove('hidden');
+}
+function renderIdList(arr){return arr.length?`<div class="listbox">${arr.map(x=>esc(x.id)+(x.n>1?' — '+x.n+' шт.':'')).join('\n')}</div>`:`<div class="listbox">Нет различий</div>`;}
+$('compareBtn').addEventListener('click',compare);
+$('clearContainers').addEventListener('click',()=>{$('listA').value='';$('listB').value='';$('containerResults').classList.add('hidden');});
+$('sampleContainers').addEventListener('click',()=>{
+ const s='CAAU5896964, CAAU6828774, CAAU7199070, CAIU9875181, FFAU3896486, MEDU4867008, MEDU7427580¶MEDU7486730, MEDU8936302, MSBU7299025, MSBU7477805, MSBU7480990, MSBU7548560, MSBU8272564¶MSBU8350991, MSCU5402246, MSDU6757218, MSDU6973942, MSDU7751683, MSDU8080213, MSGU6552179¶MSGU6553025, MSGU6557890, MSGU6559888, MSGU6773267, MSGU6773462, MSMU5664879, MSMU7221416¶MSMU8305424, MSNU5428840, MSNU7235619, MSNU8321666, MSNU8669646, MSNU8670462, MSNU9898396¶SEKU6669213, SEKU6811035, SELU4715066, TCLU7786728, TGBU6430534, TGBU7867200, TGBU7945107¶TGBU7956631, TGBU8634753, TIIU4013037, TIIU4174221, TLLU8588540, TXGU4052377, TXGU5377470¶UETU6909605, UETU8282833, UETU8684494¶';
+ $('listA').value=s;$('listB').value=s;compare();
+});
+function parseSampleRecords(text){
+ const re=/\(([^)]+)\)\s*-\s*Выявлен\s+(некарантинный|карантинный)\s+объект\s+/gi;
+ const hits=[...text.matchAll(re)],out=[];
+ for(let i=0;i<hits.length;i++){
+  const h=hits[i],start=h.index+h[0].length,end=i+1<hits.length?hits[i+1].index:text.length;
+  let body=text.slice(start,end).trim();
+  // Отделяем количество и единицу измерения: "5 псевдопупариев...",
+  // "более 100 шт/кг", "2 шт/кг" и другие варианты.
+  const q=body.match(/[,;]\s*(?:-\s*)?((?:более\s+)?\d+(?:[.,]\d+)?)\s+([^;,.]+(?:\s+в\s+жизнеспособном\s+состоянии)?)/i)
+       || body.match(/-\s*((?:более\s+)?\d+(?:[.,]\d+)?)\s+([^;,.]+(?:\s+в\s+жизнеспособном\s+состоянии)?)/i);
+  let object='',quantity='Не указан';
+  if(q){
+   object=body.slice(0,q.index).replace(/[;,:\s-]+$/,'').trim();
+   quantity=(q[1]+' '+q[2]).trim().replace(/\s+/g,' ');
+  } else {
+   object=body.replace(/[;,:\s]+$/,'').trim();
+  }
+  if(!object)continue;
+  const type=h[2].toLowerCase()==='карантинный'?'Карантинный':'Некарантинный';
+  out.push({sample:h[1].trim(),type,object,quantity});
+ }
+ return out;
+}
+function analyzeSamples(){
+ const raw=$('sampleText').value.trim(),records=parseSampleRecords(raw),root=$('sampleResults');
+ if(!raw){root.innerHTML='<div class="status warn">Сначала вставьте текст для анализа.</div>';root.classList.remove('hidden');return;}
+ if(!records.length){root.innerHTML='<div class="status warn">Не удалось распознать записи. Проверьте наличие фразы «Выявлен карантинный объект» или «Выявлен некарантинный объект».</div>';root.classList.remove('hidden');return;}
+ const samples=new Set(records.map(r=>r.sample)),objects=new Map();
+ records.forEach(r=>{const key=r.type+'||'+r.object;if(!objects.has(key))objects.set(key,{type:r.type,name:r.object,count:0,samples:new Set(),quantities:new Map()});const o=objects.get(key);o.count++;o.samples.add(r.sample);o.quantities.set(r.quantity,(o.quantities.get(r.quantity)||0)+1);});
+ const sorted=[...objects.values()].sort((a,b)=>a.type.localeCompare(b.type,'ru')||b.count-a.count);
+ const quarantine=records.filter(r=>r.type==='Карантинный').length,nonquarantine=records.length-quarantine;
+ let html=`<div class="metrics">
+ <div class="metric"><b>${records.length}</b><span>Всего выявлений</span></div>
+ <div class="metric"><b>${samples.size}</b><span>Уникальных проб</span></div>
+ <div class="metric"><b>${quarantine}</b><span>Карантинных выявлений</span></div>
+ <div class="metric"><b>${nonquarantine}</b><span>Некарантинных выявлений</span></div></div>
+ ${quarantine?'<div class="status bad">ВНИМАНИЕ: обнаружены записи о карантинных объектах. Проверьте выделенные строки.</div>':'<div class="status ok">Записей о карантинных объектах не обнаружено среди распознанных записей.</div>'}
+ <h3 style="margin-top:20px">Сводка по объектам</h3><div class="table-wrap"><table><thead><tr><th>Статус</th><th>Объект (как в исходном тексте)</th><th>Количество выявлений</th><th>В скольких пробах</th><th>Показатели</th></tr></thead><tbody>`;
+ for(const o of sorted){const qs=[...o.quantities.entries()].map(([q,n])=>`${esc(q)}${n>1?' — '+n+' раз':''}`).join('<br>');html+=`<tr><td><span class="pill" style="${o.type==='Карантинный'?'background:#ffe5e1;color:#a52c20':'background:#e5f5ec;color:#11633f'}">${o.type}</span></td><td>${esc(o.name)}</td><td><b>${o.count}</b></td><td>${o.samples.size}</td><td>${qs}</td></tr>`;}
+ html+=`</tbody></table></div><h3 style="margin-top:20px">Детализация по пробам</h3><div class="table-wrap"><table><thead><tr><th>Номер пробы</th><th>Статус</th><th>Объект</th><th>Показатель</th></tr></thead><tbody>`;
+ for(const r of records){html+=`<tr><td class="mono">${esc(r.sample)}</td><td>${esc(r.type)}</td><td>${esc(r.object)}</td><td>${esc(r.quantity)}</td></tr>`;}
+ html+=`</tbody></table></div><div class="actions"><button class="secondary" id="copySummary">Скопировать сводку</button><button class="secondary" id="downloadCsv">Скачать детализацию CSV</button></div>`;
+ root.innerHTML=html;root.classList.remove('hidden');
+ $('copySummary').addEventListener('click',()=>{const t=sorted.map(o=>`${o.type}\t${o.name}\t${o.count}\t${o.samples.size}\t${[...o.quantities].map(([q,c])=>q+(c>1?' ('+c+' раз)':'')).join('; ')}`).join('\n');navigator.clipboard?.writeText('Статус\tОбъект\tВыявлений\tПроб\tПоказатели\n'+t).then(()=>alert('Сводка скопирована')).catch(()=>alert('Не удалось автоматически скопировать.'));});
+ $('downloadCsv').addEventListener('click',()=>{const rows=[['Номер пробы','Статус','Объект','Показатель'],...records.map(r=>[r.sample,r.type,r.object,r.quantity])];const csv='\uFEFF'+rows.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='analiz_obektov.csv';a.click();URL.revokeObjectURL(a.href);});
+}
+$('analyzeBtn').addEventListener('click',analyzeSamples);
+$('clearSample').addEventListener('click',()=>{$('sampleText').value='';$('sampleResults').classList.add('hidden');});
+$('loadSample').addEventListener('click',()=>{
+ $('sampleText').value=`(41831-115/26-О) - Выявлен некарантинный объект Вьюнок полевой Convolvulus arvensis L., - более 100 шт/кг;
+(41831-115/26-О) - Выявлен некарантинный объект Марь белая Chenopodium album L., - более 100 шт/кг;
+(41831-115/26-О) - Выявлен некарантинный объект Вика узколистная, Горошек узколистный Vicia angustifolia Linnaeus (= Vicia sativa subsp. nigra (Linnaeus) Ehrhart), - 2 шт/кг;
+(41832-115/26-О) - Выявлен некарантинный объект Липучка оттопыренная, Липучка ежевидная Lappula squarrosa (Retzius) Dumortier, - 22 шт/кг;`;
+ analyzeSamples();
+});
+</script>
+</body></html>
