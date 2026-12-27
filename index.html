@@ -28,6 +28,24 @@ button.secondary{background:#e8eef5;color:#29445f}button.green{background:var(--
 .listbox{padding:12px;background:#f8fafc;border:1px solid var(--line);border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.6 ui-monospace,Consolas,monospace;max-height:230px;overflow:auto}
 footer{text-align:center;color:#718096;font-size:12px;padding:10px}
 @media(max-width:720px){.grid,.two-col{grid-template-columns:1fr}.metrics{grid-template-columns:1fr 1fr}.card{padding:15px}header{padding:22px 16px}}
+
+/* Стили вкладки разделения PDF */
+.pdf-panel .field{margin:18px 0}
+.pdf-panel .field label{display:block;font-weight:650;margin-bottom:8px}
+.pdf-panel input[type=text],.pdf-panel input[type=number]{width:100%;padding:12px 13px;border:1px solid #cbd5e1;border-radius:9px;font-size:16px;outline:none}
+.pdf-panel input:focus{border-color:var(--blue);box-shadow:0 0 0 3px #2563eb18}
+.pdf-panel .filebox{border:2px dashed #94a3b8;border-radius:12px;padding:22px;text-align:center;background:#f8fafc}
+.pdf-panel input[type=file]{max-width:100%}
+.pdf-panel .hint{font-size:13px;color:var(--muted);margin-top:7px}
+.pdf-panel .row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.pdf-panel button{width:100%;margin-top:8px;background:var(--green);padding:14px 20px;font-size:16px}
+.pdf-panel button:disabled{opacity:.5;cursor:not-allowed}
+.pdf-panel .status{margin-top:18px;padding:12px 15px;border-radius:9px;background:#f1f5f9;white-space:pre-wrap;line-height:1.5}
+.pdf-panel .status.ok{background:#e8f7ef;color:#11633f}
+.pdf-panel .status.err{background:#fff0ee;color:#a52c20}
+.pdf-panel .note{font-size:13px;color:var(--muted);line-height:1.5;margin-top:18px}
+@media(max-width:560px){.pdf-panel .row{grid-template-columns:1fr}}
+
 </style>
 </head>
 <body>
@@ -36,6 +54,7 @@ footer{text-align:center;color:#718096;font-size:12px;padding:10px}
 <div class="tabs">
 <button class="tab active" data-tab="containers">Сравнение контейнеров</button>
 <button class="tab" data-tab="samples">Анализ проб</button>
+<button class="tab" data-tab="pdf">Разделение PDF</button>
 </div>
 
 <section class="panel active" id="containers">
@@ -60,6 +79,25 @@ footer{text-align:center;color:#718096;font-size:12px;padding:10px}
 <div class="actions"><button class="green" id="analyzeBtn">Проанализировать текст</button><button class="secondary" id="loadSample">Загрузить пример</button><button class="secondary" id="clearSample">Очистить</button></div>
 <div id="sampleResults" class="hidden"></div>
 </div>
+</section>
+
+<section class="panel" id="pdf">
+<div class="card pdf-panel">
+<h2>Разделение PDF на части</h2>
+<p class="sub">Разбивает один PDF-документ на отдельные файлы по заданному количеству страниц. Например: 001485.0-0115-26 к з 32485-ЭФ.pdf, 001485.1-0115-26 к з 32485-ЭФ.pdf и далее. Префикс, суффикс и начальный номер редактируются отдельно.</p>
+<div class="field"><label for="pdfFile">1. Выберите PDF-файл</label>
+<div class="filebox"><input id="pdfFile" type="file" accept="application/pdf,.pdf"><div class="hint" id="fileInfo">Файл обрабатывается прямо в браузере и никуда не отправляется.</div></div></div>
+<div class="field"><label for="pagesPerFile">2. Страниц в одном файле</label><input id="pagesPerFile" type="number" min="1" step="1" value="5"></div>
+<div class="row">
+<div class="field"><label for="prefix">3. Начало имени (префикс)</label><input id="prefix" type="text" value="001485" placeholder="Например, 001485"></div>
+<div class="field"><label for="suffix">4. Окончание имени (суффикс)</label><input id="suffix" type="text" value="-0115-26 к з 32485-ЭФ" placeholder="-0115-26 к з 32485-ЭФ"></div>
+</div>
+<div class="field"><label for="startNumber">5. С какого номера начать</label><input id="startNumber" type="number" min="0" step="1" value="0"><div class="hint">Номер автоматически вставляется между префиксом и суффиксом.</div></div>
+<button id="splitBtn" disabled>Разделить PDF и скачать ZIP</button>
+<div id="status" class="status">Выберите PDF-файл, укажите количество страниц и имя файлов.</div>
+<p class="note">Результат будет загружен одним ZIP-архивом. Внутри будут PDF-файлы с номером, вставленным между префиксом и суффиксом. Последний файл может содержать меньше страниц. Исходный документ не изменяется. Для работы требуется подключение к интернету при первой загрузке библиотек.</p>
+</div>
+
 </section>
 <footer>Обработка выполняется локально в браузере. Введённые данные никуда не отправляются.</footer>
 </main>
@@ -152,5 +190,71 @@ $('loadSample').addEventListener('click',()=>{
 (41832-115/26-О) - Выявлен некарантинный объект Липучка оттопыренная, Липучка ежевидная Lappula squarrosa (Retzius) Dumortier, - 22 шт/кг;`;
  analyzeSamples();
 });
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+const fileInput=document.getElementById('pdfFile');
+const pagesInput=document.getElementById('pagesPerFile');
+const prefixInput=document.getElementById('prefix');
+const suffixInput=document.getElementById('suffix');
+const startNumberInput=document.getElementById('startNumber');
+const splitBtn=document.getElementById('splitBtn');
+const statusBox=document.getElementById('status');
+let selectedFile=null;
+function status(message,kind=''){statusBox.textContent=message;statusBox.className='status '+kind;}
+fileInput.addEventListener('change',()=>{
+ selectedFile=fileInput.files[0]||null;
+ document.getElementById('fileInfo').textContent=selectedFile?`${selectedFile.name} · ${(selectedFile.size/1024/1024).toFixed(2)} МБ`:'Файл обрабатывается прямо в браузере и никуда не отправляется.';
+ splitBtn.disabled=!selectedFile;
+ status(selectedFile?'Файл выбран. Задайте параметры и нажмите «Разделить PDF».':'Выберите PDF-файл.');
+});
+splitBtn.addEventListener('click',async()=>{
+ if(!selectedFile)return;
+ const pagesPerFile=Number(pagesInput.value);
+ const prefix=prefixInput.value;
+ const suffix=suffixInput.value;
+ const startNumber=Number(startNumberInput.value);
+ if(!Number.isInteger(pagesPerFile)||pagesPerFile<1){status('Укажите целое число страниц не меньше 1.','err');return;}
+ if(!prefix.trim()&&!suffix.trim()){status('Заполните префикс или суффикс имени файла.','err');return;}
+ if(!Number.isInteger(startNumber)||startNumber<0){status('Начальный номер должен быть целым числом не меньше 0.','err');return;}
+ if(!window.PDFLib||!window.JSZip){status('Не удалось загрузить библиотеки. Проверьте подключение к интернету и обновите страницу.','err');return;}
+ splitBtn.disabled=true;splitBtn.textContent='Обработка…';
+ try{
+  status('Читаю PDF-файл…');
+  const bytes=await selectedFile.arrayBuffer();
+  const source=await PDFLib.PDFDocument.load(bytes);
+  const total=source.getPageCount();
+  const parts=Math.ceil(total/pagesPerFile);
+  const zip=new JSZip();
+  for(let part=0;part<parts;part++){
+   const start=part*pagesPerFile;
+   const end=Math.min(start+pagesPerFile,total);
+   const out=await PDFLib.PDFDocument.create();
+   const indices=Array.from({length:end-start},(_,i)=>start+i);
+   const copied=await out.copyPages(source,indices);
+   copied.forEach(page=>out.addPage(page));
+   const pdfBytes=await out.save();
+   const fileNumber=startNumber+part;
+   const outputName=`${prefix}.${fileNumber}${suffix}.pdf`;
+   zip.file(outputName,pdfBytes);
+   status(`Создаю части: ${part+1} из ${parts}\nСтраницы ${start+1}–${end} из ${total}`);
+  }
+  status('Упаковываю файлы в ZIP-архив…');
+  const blob=await zip.generateAsync({type:'blob'},meta=>{
+   status(`Упаковка архива: ${Math.round(meta.percent)}%`);
+  });
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;const baseName=selectedFile.name.replace(/\.pdf$/i,'').trim()||'PDF';
+  a.download=`${baseName}_разделенные_PDF.zip`;
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+  status(`Готово! Создано файлов: ${parts}\nВсего страниц: ${total}\nИмена: ${prefix}.${startNumber}${suffix}.pdf … ${prefix}.${startNumber+parts-1}${suffix}.pdf\nАрхив: ${a.download}`,'ok');
+ }catch(e){
+  console.error(e);
+  status('Ошибка при обработке PDF. Возможно, файл повреждён или защищён паролем.\n'+(e&&e.message?e.message:''),'err');
+ }finally{splitBtn.disabled=!selectedFile;splitBtn.textContent='Разделить PDF и скачать ZIP';}
+});
+
 </script>
 </body></html>
