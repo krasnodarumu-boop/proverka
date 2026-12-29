@@ -45,6 +45,25 @@ footer{text-align:center;color:#718096;font-size:12px;padding:10px}
 .pdf-panel .status.err{background:#fff0ee;color:#a52c20}
 .pdf-panel .note{font-size:13px;color:var(--muted);line-height:1.5;margin-top:18px}
 @media(max-width:560px){.pdf-panel .row{grid-template-columns:1fr}}
+/* Улучшенная визуализация контроля исследований */
+.research-toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:18px 0 10px}
+.research-toolbar input{flex:1;min-width:220px;padding:10px 12px;border:1px solid var(--line);border-radius:9px;font:inherit}
+.research-tabs{display:flex;gap:7px;flex-wrap:wrap;margin:14px 0}
+.research-filter{background:#edf2f7;color:#29445f;padding:8px 12px;font-size:13px}
+.research-filter.active{background:#173f5f;color:#fff}
+.research-progress{height:10px;background:#e8eef5;border-radius:20px;overflow:hidden;margin:10px 0 5px}
+.research-progress>span{display:block;height:100%;background:linear-gradient(90deg,#13865c,#35b887);border-radius:20px}
+.research-kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0}
+.research-kpi .metric b{font-size:25px}
+.research-section{margin-top:22px}
+.research-table tr.row-missing td{background:#fff8f6}
+.research-table tr.row-extra td{background:#fffaf0}
+.research-table tr.row-found td{background:#fbfefc}
+.research-tag{display:inline-block;padding:4px 9px;border-radius:20px;font-size:12px;font-weight:700;white-space:nowrap}
+.research-tag.found{background:#e5f5ec;color:#11633f}.research-tag.missing{background:#ffe5e1;color:#a52c20}.research-tag.extra{background:#fff0d4;color:#885400}
+.research-note{padding:11px 13px;background:#f5f8fc;border:1px solid var(--line);border-radius:10px;color:#52677d;font-size:13px;margin-top:12px}
+.research-sample{font-weight:700;color:#24445f}
+@media(max-width:720px){.research-kpi{grid-template-columns:1fr 1fr}.research-toolbar input{min-width:100%}}
 
 </style>
 </head>
@@ -54,6 +73,7 @@ footer{text-align:center;color:#718096;font-size:12px;padding:10px}
 <div class="tabs">
 <button class="tab active" data-tab="containers">Сравнение контейнеров</button>
 <button class="tab" data-tab="samples">Анализ проб</button>
+<button class="tab" data-tab="research">Контроль исследований</button>
 <button class="tab" data-tab="pdf">Разделение PDF</button>
 </div>
 
@@ -81,6 +101,25 @@ footer{text-align:center;color:#718096;font-size:12px;padding:10px}
 </div>
 </section>
 
+<section class="panel" id="research">
+<div class="card">
+<h2>Контроль выполнения исследований по заявке</h2>
+<p class="sub">Сопоставляет перечень объектов из заявки с фактически проведёнными исследованиями по нескольким пробам. Принимает полный текст протокола или строки «номер пробы — объект».</p>
+<div class="grid">
+<div><label for="plannedResearch">1. Исследования по заявке (план)</label><textarea id="plannedResearch" style="min-height:300px"></textarea><div class="small">Один объект на строку. Названия через «/» считаются вариантами одного объекта. Не объединяйте разные объекты в одной строке.</div></div>
+<div>
+<label for="sampleCodes">2. Шифры проб</label>
+<textarea id="sampleCodes" style="min-height:130px" placeholder="41831-115/26-О&#10;41831-115/26-О&#10;41832-115/26-О"></textarea>
+<label for="completedObjects" style="margin-top:12px">3. Проведённые исследования</label>
+<textarea id="completedObjects" style="min-height:150px" placeholder="Амброзия трехраздельная&#10;Японский жук&#10;Амброзия трехраздельная"></textarea>
+<div class="small">Вставляйте оба списка построчно: первая строка шифров соответствует первой строке исследований, вторая — второй и т. д. Если по одной пробе несколько объектов, повторите шифр в каждой соответствующей строке.</div>
+</div>
+</div>
+<div class="actions"><button class="green" id="compareResearch">Сравнить выполнение</button><button class="secondary" id="loadResearchExample">Загрузить пример</button><button class="secondary" id="clearResearch">Очистить</button></div>
+<div id="researchResults" class="hidden"></div>
+</div>
+</section>
+
 <section class="panel" id="pdf">
 <div class="card pdf-panel">
 <h2>Разделение PDF на части</h2>
@@ -103,6 +142,27 @@ footer{text-align:center;color:#718096;font-size:12px;padding:10px}
 </main>
 <script>
 const $=id=>document.getElementById(id);
+const defaultResearchList = `Арцеутобиум / Омелы
+Амброзия трехраздельная
+Ценхрус длинноколючковый
+Шерстяк волосистый / мохнатый
+Бузинник пазушный
+Партениум позднеплодный
+Паслен каролинский
+Паслен колючий
+Паслен трехцветковый
+Амброзия полыннолистная
+Повилики
+Горец пронзеннолистный
+Грудника колючая, Сида колючая
+Паслен линейнолистный
+Стриги
+Огневка кукурузная
+Бабочки-совки
+Хлопковая совка
+Японский жук
+Коричнево-мраморный клоп`;
+$('plannedResearch').value=defaultResearchList;
 document.querySelectorAll('.tab').forEach(btn=>btn.addEventListener('click',()=>{
  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===btn));
  document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id===btn.dataset.tab));
@@ -190,6 +250,108 @@ $('loadSample').addEventListener('click',()=>{
 (41832-115/26-О) - Выявлен некарантинный объект Липучка оттопыренная, Липучка ежевидная Lappula squarrosa (Retzius) Dumortier, - 22 шт/кг;`;
  analyzeSamples();
 });
+
+function normResearch(v){
+ return String(v||'').toLocaleLowerCase('ru').replace(/ё/g,'е').replace(/\([^)]*\)/g,' ')
+  .replace(/[.,;:!?()[\]{}"«»]/g,' ').replace(/[–—-]/g,' ').replace(/\s+/g,' ').trim();
+}
+function researchVariants(line){return String(line).split('/').map(normResearch).filter(Boolean);}
+function parseCompletedResearch(){
+ // Сохраняем пустые строки внутри списков: они важны для построчного соответствия.
+ // Убираем только пустые строки в самом конце, появившиеся из-за завершающего Enter.
+ const toLines=id=>{const a=$(id).value.split(/\r?\n/).map(x=>x.trim());while(a.length&&a[a.length-1]==='')a.pop();return a;};
+ const codes=toLines('sampleCodes'),objects=toLines('completedObjects');
+ const rows=[];const max=Math.max(codes.length,objects.length);
+ for(let i=0;i<max;i++) rows.push({sample:codes[i]||'',object:objects[i]||'',line:i+1});
+ return {rows,codeCount:codes.length,objectCount:objects.length};
+}
+function researchMatches(planItem, completedObject){
+ const variants=researchVariants(planItem), obj=normResearch(completedObject);
+ if(!obj)return false;
+ return variants.some(v=>v && (obj===v || obj.startsWith(v+' ') || v.startsWith(obj+' ')));
+}
+function compareResearchNow(){
+ const planRaw=$('plannedResearch').value.split(/\r?\n/).map(x=>x.trim());
+ const plan=planRaw.filter(Boolean), parsedDone=parseCompletedResearch(),allRows=parsedDone.rows,root=$('researchResults');
+ const done=allRows.filter(r=>r.sample&&r.object),blankRows=allRows.filter(r=>!r.sample||!r.object);
+ if(!plan.length||!parsedDone.codeCount||!parsedDone.objectCount){root.innerHTML='<div class="status warn">Заполните план, шифры проб и список проведённых исследований.</div>';root.classList.remove('hidden');return;}
+ const matches=plan.map(item=>{const found=done.filter(r=>researchMatches(item,r.object));return {item,found,samples:[...new Set(found.map(x=>x.sample))]};});
+ const missing=matches.filter(m=>!m.found.length),matched=matches.length-missing.length;
+ const unmatched=done.filter(r=>!matches.some(m=>m.found.includes(r)));
+ const uniqueSamples=[...new Set(allRows.map(r=>r.sample).filter(Boolean))];
+ const sampleGroups=uniqueSamples.map(sample=>({sample,rows:done.filter(r=>r.sample===sample),missing:plan.filter(item=>!done.some(r=>r.sample===sample&&researchMatches(item,r.object)))}));
+ const unpairedCodes=allRows.filter(r=>r.sample&&!r.object);
+ const unpairedObjects=allRows.filter(r=>!r.sample&&r.object);
+ const duplicatePlan=plan.filter((item,i)=>plan.findIndex(x=>normResearch(x)===normResearch(item))!==i);
+ const duplicateDone=done.filter((r,i)=>done.findIndex(x=>x.sample===r.sample&&normResearch(x.object)===normResearch(r.object))!==i);
+ const percent=plan.length?Math.round(matched/plan.length*100):0;
+ let html=`<div class="research-kpi">
+ <div class="metric"><b>${percent}%</b><span>Выполнение заявки</span><div class="research-progress"><span style="width:${percent}%"></span></div></div>
+ <div class="metric"><b>${matched}</b><span>Объектов найдено</span></div>
+ <div class="metric"><b>${missing.length}</b><span>Объектов не найдено</span></div>
+ <div class="metric"><b>${unmatched.length}</b><span>Лишних записей</span></div></div>
+ <div class="status ${missing.length?'warn':'ok'}">${missing.length?`Не выполнено или не подтверждено ${missing.length} из ${plan.length} объектов заявки.`:'Все объекты из заявки найдены среди проведённых исследований.'}</div>
+ <div class="research-note">Проверено ${done.length} корректных строк по ${uniqueSamples.length} пробам. Сопоставление выполняется по нормализованным названиям; варианты через «/» в плане считаются равнозначными. Совпадения по произвольному фрагменту слова не засчитываются.</div>
+ ${parsedDone.codeCount!==parsedDone.objectCount?`<div class="status warn"><b>Количество строк различается:</b> шифров проб — ${parsedDone.codeCount}, исследований — ${parsedDone.objectCount}. Сравнение продолжено по номерам строк. ${unpairedCodes.length?`Для ${unpairedCodes.length} строки(строк) есть шифр пробы, но нет исследования: ${unpairedCodes.map(r=>`${esc(r.sample)} (строка ${r.line})`).join('; ')}.`:''} ${unpairedObjects.length?`Есть исследования без шифра пробы в строках: ${unpairedObjects.map(r=>r.line).join(', ')}.`:''} Если строка была удалена из середины одного списка, проверьте выравнивание: автоматически определить место пропуска без исходной пустой строки невозможно.</div>`:''}
+ ${blankRows.length?`<div class="status warn">Есть незаполненные парные строки: ${blankRows.map(r=>r.line).join(', ')}. Они исключены из анализа, но нумерация строк сохранена.</div>`:''}
+ ${duplicatePlan.length?`<div class="status warn">В плане обнаружены повторяющиеся названия: ${[...new Set(duplicatePlan)].map(esc).join('; ')}.</div>`:''}
+ ${duplicateDone.length?`<div class="status warn">В фактических данных обнаружены повторные сочетания «проба — объект»: ${duplicateDone.length}. Проверьте, являются ли они отдельными исследованиями.</div>`:''}
+ <div class="research-section"><h3>Сопоставление с заявкой</h3>
+ <div class="research-tabs"><button class="research-filter active" data-rfilter="all">Все (${matches.length})</button><button class="research-filter" data-rfilter="missing">Не найдено (${missing.length})</button><button class="research-filter" data-rfilter="found">Найдено (${matched})</button></div>
+ <div class="research-toolbar"><input id="researchSearch" type="search" placeholder="Поиск по объекту или номеру пробы…"><span class="small">Фильтр применяется к таблице ниже</span></div>
+ <div class="table-wrap"><table class="research-table" id="researchMatchTable"><thead><tr><th>Объект по заявке</th><th>Статус</th><th>Записей</th><th>Номера проб</th></tr></thead><tbody>`;
+ matches.forEach((m,i)=>{const status=m.found.length?'found':'missing';html+=`<tr class="row-${status}" data-status="${status}" data-search="${esc((m.item+' '+m.samples.join(' ')).toLowerCase())}"><td><b>${esc(m.item)}</b></td><td><span class="research-tag ${status}">${status==='found'?'Найдено':'Не найдено'}</span></td><td>${m.found.length}</td><td>${m.samples.length?m.samples.map(x=>`<span class="pill research-sample">${esc(x)}</span>`).join(' '):'—'}</td></tr>`;});
+ html+='</tbody></table></div></div>';
+ html+=`<div class="research-section"><h3>Контроль по пробам</h3><div class="table-wrap"><table><thead><tr><th>Шифр пробы</th><th>Количество записей</th><th>Проведённые исследования</th><th>Статус сопоставления</th></tr></thead><tbody>`;
+ sampleGroups.forEach(g=>{const extra=g.rows.filter(r=>unmatched.includes(r)).length;const missingNames=g.missing.map(esc).join('<br>');html+=`<tr class="${g.missing.length?'row-missing':'row-found'}"><td class="mono"><b>${esc(g.sample)}</b></td><td>${g.rows.length}</td><td>${g.rows.length?g.rows.map(r=>esc(r.object)).join('<br>'):'—'}</td><td>${g.missing.length?`<span class="research-tag missing">Не хватает ${g.missing.length}</span><div class="small" style="margin-top:6px">${missingNames}</div>`:'<span class="research-tag found">План выполнен</span>'}${extra?`<div style="margin-top:5px"><span class="research-tag extra">${extra} вне заявки</span></div>`:''}</td></tr>`;});
+ html+='</tbody></table></div><div class="research-note">Для каждой пробы проверяется весь перечень заявки. Если объект есть в другой пробе, это не означает, что он выполнен в текущей. Поэтому один и тот же объект может быть отмечен как выполненный в одной пробе и недостающий в другой.</div></div>';
+ const samplesWithGaps=sampleGroups.filter(g=>g.missing.length);
+ // Матрица «объект × проба»: каждый объект проверяется отдельно в каждой пробе.
+ html+=`<div class="research-section"><h3>Матрица выполнения: объект по каждой пробе</h3><p class="small">Зелёная отметка — объект найден в этой пробе; красная — исследование по заявке для этой пробы не найдено.</p><div class="table-wrap"><table class="research-table"><thead><tr><th>Объект по заявке</th>${uniqueSamples.map(s=>`<th class="mono">${esc(s)}</th>`).join('')}<th>Выполнено</th></tr></thead><tbody>`;
+ matches.forEach(m=>{
+  const completedIn=uniqueSamples.filter(sample=>done.some(r=>r.sample===sample&&researchMatches(m.item,r.object)));
+  html+=`<tr><td><b>${esc(m.item)}</b></td>${uniqueSamples.map(sample=>{
+   const ok=done.some(r=>r.sample===sample&&researchMatches(m.item,r.object));
+   return `<td style="text-align:center"><span class="research-tag ${ok?'found':'missing'}" title="${ok?'Исследование найдено':'Исследование не найдено'}">${ok?'✓':'НЕТ'}</span></td>`;
+  }).join('')}<td><b>${completedIn.length}/${uniqueSamples.length}</b></td></tr>`;
+ });
+ html+='</tbody></table></div><div class="research-note">Матрица не переносит совпадение между пробами: каждая ячейка рассчитывается отдельно по шифру пробы и названию исследования.</div></div>';
+ if(blankRows.length){
+  const blankBySample=new Map();
+  blankRows.forEach(r=>{const key=r.sample||'Шифр пробы не указан';if(!blankBySample.has(key))blankBySample.set(key,[]);blankBySample.get(key).push(r.line);});
+  html+=`<div class="research-section"><h3>Незаполненные парные строки (${blankRows.length})</h3><div class="table-wrap"><table><thead><tr><th>Шифр пробы</th><th>Строки</th><th>Что проверить</th></tr></thead><tbody>${[...blankBySample].map(([sample,lines])=>`<tr class="row-missing"><td class="mono">${esc(sample)}</td><td>${lines.join(', ')}</td><td>${sample==='Шифр пробы не указан'?'Не указан шифр пробы и/или исследование.':'Для этой пробы есть строка без названия исследования — проверьте, какое исследование пропущено.'}</td></tr>`).join('')}</tbody></table></div></div>`;
+ }
+ if(samplesWithGaps.length)html+=`<div class="research-section"><h3>Какие исследования нужно добавить по пробам (${samplesWithGaps.length} проб)</h3><div class="table-wrap"><table><thead><tr><th>Шифр пробы</th><th>Не хватает исследований</th></tr></thead><tbody>${samplesWithGaps.map(g=>`<tr class="row-missing"><td class="mono"><b>${esc(g.sample)}</b></td><td>${g.missing.map(esc).join('<br>')}</td></tr>`).join('')}</tbody></table></div></div>`;
+ if(unmatched.length)html+=`<div class="research-section"><h3>Исследования, не сопоставленные с заявкой (${unmatched.length})</h3><div class="table-wrap"><table><thead><tr><th>Номер пробы</th><th>Объект</th><th>Строка исходных данных</th></tr></thead><tbody>${unmatched.map(r=>`<tr class="row-extra"><td class="mono">${esc(r.sample)}</td><td>${esc(r.object)}</td><td>${r.line}</td></tr>`).join('')}</tbody></table></div></div>`;
+ html+='<div class="actions"><button class="secondary" id="exportResearchCsv">Скачать подробный отчёт CSV</button><button class="secondary" id="copyResearchSummary">Скопировать итог</button></div>';
+ root.innerHTML=html;root.classList.remove('hidden');
+ const filterButtons=[...root.querySelectorAll('[data-rfilter]')];let currentFilter='all';
+ function applyResearchFilter(){const q=($('researchSearch').value||'').toLocaleLowerCase('ru');root.querySelectorAll('#researchMatchTable tbody tr').forEach(tr=>{tr.classList.toggle('hidden',(currentFilter!=='all'&&tr.dataset.status!==currentFilter)||!tr.dataset.search.includes(q));});}
+ filterButtons.forEach(btn=>btn.addEventListener('click',()=>{currentFilter=btn.dataset.rfilter;filterButtons.forEach(b=>b.classList.toggle('active',b===btn));applyResearchFilter();}));
+ $('researchSearch').addEventListener('input',applyResearchFilter);
+ $('copyResearchSummary').addEventListener('click',()=>{const text=`Контроль исследований\nВыполнение: ${percent}%\nОбъектов в заявке: ${plan.length}\nНайдено по перечню: ${matched}\nНе найдено по перечню: ${missing.length}\nЛишних записей: ${unmatched.length}\nПроб: ${uniqueSamples.length}\n\nНедостающие исследования по пробам:\n${sampleGroups.map(g=>`${g.sample}: ${g.missing.length?g.missing.join('; '):'все исследования по плану найдены'}`).join('\n')}`;navigator.clipboard?.writeText(text).then(()=>alert('Итог скопирован')).catch(()=>alert('Не удалось автоматически скопировать.'));});
+ $('exportResearchCsv').addEventListener('click',()=>{
+  const rows=[['СВОДКА'],['Выполнение заявки, %',percent],['Объектов в заявке',plan.length],['Найдено',matched],['Не найдено',missing.length],['Лишних записей',unmatched.length],[],['СОПОСТАВЛЕНИЕ С ЗАЯВКОЙ'],['Объект по заявке','Статус','Записей','Номера проб'],...matches.map(m=>[m.item,m.found.length?'Найдено':'Не найдено',m.found.length,m.samples.join(', ')]),[],['НЕДОСТАЮЩИЕ ИССЛЕДОВАНИЯ ПО ПРОБАМ'],['Номер пробы','Не хватает исследования'],...sampleGroups.flatMap(g=>g.missing.map(item=>[g.sample,item])),[],['ФАКТИЧЕСКИЕ ИССЛЕДОВАНИЯ'],['Номер пробы','Объект','Строка'],...done.map(r=>[r.sample,r.object,r.line]),[],['НЕЗАПОЛНЕННЫЕ СТРОКИ'],['Строка','Шифр пробы','Исследование'],...blankRows.map(r=>[r.line,r.sample,r.object])];
+  const csv='\uFEFF'+rows.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='kontrol_issledovaniy_podrobny_otchet.csv';a.click();URL.revokeObjectURL(a.href);
+ });
+}
+$('compareResearch').addEventListener('click',compareResearchNow);
+$('loadResearchExample').addEventListener('click',()=>{
+ $('plannedResearch').value=`Амброзия трехраздельная
+Японский жук
+Коричнево-мраморный клоп
+Кукуруза`;
+ $('sampleCodes').value=`41831-115/26-О
+41831-115/26-О
+41832-115/26-О
+41833-115/26-О`;
+ $('completedObjects').value=`Амброзия трехраздельная
+Японский жук
+Амброзия трехраздельная
+Коричнево-мраморный клоп`;
+ compareResearchNow();
+});
+$('clearResearch').addEventListener('click',()=>{$('plannedResearch').value='';$('sampleCodes').value='';$('completedObjects').value='';$('researchResults').classList.add('hidden');});
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
